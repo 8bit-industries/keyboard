@@ -55,7 +55,7 @@ if [ "$directory" = . ]; then wrapper=gradlew; fi
 # ── heading ─────────────────────────────────────────────────────────────────
 # The 8bit industries box, the inputs under it, what the run derives from
 # them, and a blank line.
-box "8bit industries" "🤖 ANDROID TESTER" "gradle ${task:-(no task)} · ${directory}"
+box "👾 8bit industries" "$(emoji "🤖") ANDROID TESTER" "gradle ${task:-(no task)} · ${directory}"
 inputs task "$task" \
   arguments "$(mark_default "$arguments" "$default_arguments")" \
   java-version "$(mark_default "$java_version" "$default_java_version")" \

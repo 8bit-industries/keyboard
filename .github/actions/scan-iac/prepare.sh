@@ -86,7 +86,7 @@ if [ "$found" -eq 1 ]; then scanning="${scanning} · 1 file"; else scanning="${s
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "🏗️ IAC SCANNER" "trivy ${trivy_version} · ${scanning}"
+box "👾 8bit industries" "$(emoji "🏗️") IAC SCANNER" "trivy ${trivy_version} · ${scanning}"
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")"
 info config "$(mark_config iac-scanner.yaml)" "${exclusions_info[@]}"
 echo # a blank line closes the heading

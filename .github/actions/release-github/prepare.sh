@@ -56,7 +56,7 @@ tool="gh ${gh_version:-unknown}"
 # The 8bit industries box, the inputs under it, and a blank line.
 prerelease=${prerelease:-$default_prerelease}
 if [ "$prerelease" = true ]; then kind=prerelease; else kind=release; fi
-box "8bit industries" "🐙 GITHUB RELEASER" "${tool} · ${kind} ${tag}"
+box "👾 8bit industries" "$(emoji "🐙") GITHUB RELEASER" "${tool} · ${kind} ${tag}"
 inputs artifact-name "${artifact_name:-none}" \
   directory "$directory" \
   tag "$tag" \

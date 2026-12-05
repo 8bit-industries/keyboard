@@ -62,5 +62,5 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/iac-scanner.yaml    (org default)
     exclusions  .github/configs/iac-scanner.ignore  (added to the org default)
-    ⚠️ skipped  4 files: examples/**
+    ! skipped   4 files: examples/**
 ```

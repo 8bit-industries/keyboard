@@ -94,7 +94,7 @@ shellcheckrc=$(mark_config shell-linter.rc)
 # ── heading ─────────────────────────────────────────────────────────────────
 # The 8bit industries box, the input, the configs, the repository's own
 # .ignore when it has one and what the exclusions skipped, and a blank line.
-box "8bit industries" "🧽 WORKFLOW LINTER" \
+box "👾 8bit industries" "$(emoji "🧽") WORKFLOW LINTER" \
   "actionlint ${actionlint_version} · shellcheck ${shellcheck_version} · ${linting}"
 inputs paths "$(mark_default "$(printf '%s\n' "${paths[@]}")" "$default_paths")"
 info config "$config" shellcheckrc "$shellcheckrc" "${exclusions_info[@]}"

@@ -12,9 +12,9 @@ description: >-
 inputs:
   name:
     description: >-
-      The Pipeline's Feature, the first half of its check
-      `<emoji> <feature> / 🚧 security-gate` without the emoji, e.g.
-      bootstrap. The boxes read `SECURITY GATE · <feature>`.
+      The Pipeline's Component, the first half of its check
+      `<emoji> <component> / 🚧 security-gate` without the emoji, e.g.
+      bootstrap. The boxes read `SECURITY GATE · <component>`.
     required: true
   needs:
     description: >-

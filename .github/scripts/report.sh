@@ -142,7 +142,7 @@ if [ "$notes" -gt 0 ]; then counts+=("$(plural "$notes" note)"); fi
 
 case "$outcome" in
   success)
-    mark="✔" state="passed"
+    mark="✓" state="passed"
     if [ "$total" -eq 0 ]; then
       what="no findings"
     else
@@ -150,7 +150,7 @@ case "$outcome" in
     fi
     ;;
   failure)
-    mark="✖" state="failed"
+    mark="✗" state="failed"
     if [ "$total" -eq 0 ]; then
       what="the ${tool_noun} itself, see the log above"
     else
@@ -158,7 +158,7 @@ case "$outcome" in
     fi
     ;;
   *)
-    mark="✖" state="did not run" what="${outcome:-unknown}"
+    mark="✗" state="did not run" what="${outcome:-unknown}"
     ;;
 esac
 
@@ -168,7 +168,18 @@ if [ "${#counts[@]}" -gt 0 ]; then
   detail="${joined# · }"
 fi
 if [ -n "$duration" ]; then detail="${detail:+${detail} · }${took} ${duration}"; fi
-lines=("8bit industries" "$title" "${mark} ${state} · ${what}")
+# The title's emoji and the mark padded by emoji, so the text after each
+# lines up with the line above. A title that starts with a word, not an
+# emoji, is drawn as it is.
+heading=$title
+case "$title" in
+  *" "*)
+    printf -v code '%d' "'${title:0:1}"
+    # From U+231A (⌚), as width_of counts emoji: below it, a word.
+    if [ "$code" -ge 8986 ]; then heading="$(emoji "${title%% *}") ${title#* }"; fi
+    ;;
+esac
+lines=("👾 8bit industries" "$heading" "$(emoji "$mark") ${state} · ${what}")
 if [ -n "$result" ]; then lines+=("$result"); fi
 if [ -n "$detail" ]; then lines+=("$detail"); fi
 box "${lines[@]}"
@@ -220,7 +231,7 @@ while IFS=$'\t' read -r command file line rule message; do
 done
 if [ "$total" -gt "$max_annotations" ]; then
   echo "::warning::${title}: ${total} findings, the first ${max_annotations} annotated; every one is in the job summary."
-  jq -r --argjson max "$max_annotations" '.[$max:][] | [ (if .level == "error" then "✖" elif .level == "warning" then "▲" else "·" end),
+  jq -r --argjson max "$max_annotations" '.[$max:][] | [ (if .level == "error" then "✗" elif .level == "warning" then "▲" else "·" end),
                  .level, .rule,
                  (if .file == "" then "-" elif .line > 0 then "\(.file):\(.line)" else .file end),
                  (.message | if length > 160 then .[:159] + "…" else . end) ] | @tsv' "$findings" |

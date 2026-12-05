@@ -69,7 +69,7 @@ if [ "$count" -eq 1 ]; then linting="${linting} · 1 file"; else linting="${lint
 # The 8bit industries box, the input, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "📝 MARKDOWN LINTER" "markdownlint-cli2 ${version} · ${linting}"
+box "👾 8bit industries" "$(emoji "📝") MARKDOWN LINTER" "markdownlint-cli2 ${version} · ${linting}"
 given_paths=$(printf '%s\n' "${paths[@]}")
 inputs paths "$(mark_default "${given_paths%$'\n'}" "$default_paths")"
 info config "$(mark_config markdown-linter.yaml)" "${exclusions_info[@]}"

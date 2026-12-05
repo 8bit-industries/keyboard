@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # scan-secrets: the 'Scan history' step of action.yml.
 #
-# The repository's own .github/configs/secret-scanner.toml when it has one,
-# otherwise the shared default in .github/configs, beside these actions.
+# The repository's own .github/configs/secret-scanner.public.toml or
+# secret-scanner.toml when it has one, otherwise the shared default in
+# .github/configs, beside these actions: secret-scanner.public.toml in a
+# public repository, which also fails on a private repository's name.
 # Neither scan reads what default.ignore beside this script and the
 # repository's .github/configs/secret-scanner.ignore leave out.
 #
@@ -21,6 +23,7 @@ github_output=${GITHUB_OUTPUT:?}     # file the step's outputs are appended to
 # the scan-secrets pre-commit hook sets it.
 staged=${STAGED:-false}
 tool=${TOOL:-gitleaks}  # tool and version, for the line above its output; its name when unset
+visibility=${VISIBILITY-} # public, private or internal, as Prepare found it; empty when unknown
 
 # ── helpers ─────────────────────────────────────────────────────────────────
 # tool_start and tool_end, the lines around the tool's own output; cover,
@@ -43,9 +46,21 @@ toml() {
 }
 
 # ── config ──────────────────────────────────────────────────────────────────
-# The repository's own .github/configs/<file>, otherwise the shared default.
-config=.github/configs/secret-scanner.toml
-if [ ! -f "$config" ]; then config="$action_path/../../configs/secret-scanner.toml"; fi
+# The repository's own secret-scanner.public.toml, which a repository about
+# to go public copies from the org default, then its own
+# secret-scanner.toml, then the shared default: the public one in a public
+# repository. own_config, as Prepare tests it, so the heading and the scan
+# agree; a Copy's copied defaults are not the repository's own.
+defaults="$action_path/../../configs"
+if own_config secret-scanner.public.toml; then
+  config=.github/configs/secret-scanner.public.toml
+elif own_config secret-scanner.toml; then
+  config=.github/configs/secret-scanner.toml
+elif [ "$visibility" = public ]; then
+  config="$defaults/secret-scanner.public.toml"
+else
+  config="$defaults/secret-scanner.toml"
+fi
 echo "Config: $config"
 
 # ── reports ─────────────────────────────────────────────────────────────────

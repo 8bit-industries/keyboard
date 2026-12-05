@@ -61,7 +61,7 @@ exclusions "$action_path/default.ignore" .github/configs/dependency-scanner.igno
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "🕸️ DEPENDENCY SCANNER" "osv-scanner ${osv_scanner_version} · ${scanning}"
+box "👾 8bit industries" "$(emoji "🕸️") DEPENDENCY SCANNER" "osv-scanner ${osv_scanner_version} · ${scanning}"
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")"
 info config "$(mark_config dependency-scanner.toml)" "${exclusions_info[@]}"
 echo # a blank line closes the heading

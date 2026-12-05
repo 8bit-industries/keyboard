@@ -7,10 +7,10 @@ on:
     inputs:
       name:
         description: >-
-          The Pipeline's Feature, e.g. bootstrap: the name of the calling job
+          The Pipeline's Component, e.g. bootstrap: the name of the calling job
           without its emoji, and so of the check
-          `<emoji> <feature> / 🚧 security-gate`. The boxes read
-          `SECURITY GATE · <feature>`.
+          `<emoji> <component> / 🚧 security-gate`. The boxes read
+          `SECURITY GATE · <component>`.
         type: string
         required: true
       needs:

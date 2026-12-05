@@ -51,6 +51,15 @@ on:
         type: string
         default: .
 
+      agents:
+        description: Run `🧹 lint / 🤖 agents`.
+        type: boolean
+        default: true
+      agents-paths:
+        description: Directories or files for `🧹 lint / 🤖 agents`. Defaults to the whole checkout.
+        type: string
+        default: .
+
 permissions:
   contents: read
 
@@ -103,3 +112,15 @@ jobs:
       - uses: ./.github/actions/lint-python
         with:
           paths: ${{ inputs.python-paths }}
+
+  agents:
+    name: 🤖 agents
+    if: inputs.agents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/lint-agents
+        with:
+          paths: ${{ inputs.agents-paths }}

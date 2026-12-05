@@ -29,7 +29,7 @@
 #   excluded_count   how many files are left out
 #   exclusions_info  the pairs `info` takes: the repository's .ignore when it
 #                    has one, `(added to the org default)`, and the
-#                    `⚠️ skipped` line when anything is left out, which names
+#                    `! skipped` line when anything is left out, which names
 #                    each glob that matched a file, in file order
 # and returns 1, after an ::error that names the file and the glob, when git
 # cannot read a glob.
@@ -106,7 +106,7 @@ exclusions() {
   if [ "$excluded_count" -gt 0 ]; then
     printf -v list '%s, ' "${matched[@]}"
     if [ "$excluded_count" -eq 1 ]; then rest="1 file"; else rest="${excluded_count} files"; fi
-    exclusions_info+=("⚠️ skipped" "${rest}: ${list%, }")
+    exclusions_info+=("! skipped" "${rest}: ${list%, }")
   fi
 }
 

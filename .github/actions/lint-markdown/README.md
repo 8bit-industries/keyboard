@@ -39,8 +39,9 @@ style, switch it off, or add rules of its own.
 
 Markdown that is not written for readers is excluded by the action's own
 list: instructions and context files for AI agents (`AGENTS.md`,
-`CLAUDE.md`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `SKILL.md`,
-`.github/copilot-instructions.md`, `.claude/`, `docs/agents/`), decision records (`docs/adr/`), the issue and
+`CLAUDE.md`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `SKILL.md`,
+`.github/copilot-instructions.md`, `.claude/`, `docs/agents/`, and the
+templates of the agent linter, `.github/configs/agent-linter*.md`), decision records (`docs/adr/`), the issue and
 pull request templates GitHub reads from `.github/`, and `CHANGELOG.md`,
 `LICENSE.md`, `node_modules/` and `vendor/` at any depth.
 
@@ -60,7 +61,7 @@ own first:
   info:
     config      .github/configs/markdown-linter.yaml    (org default)
     exclusions  .github/configs/markdown-linter.ignore  (added to the org default)
-    ⚠️ skipped  9 files: **/AGENTS.md, docs/adr/**, docs/notes/**
+    ! skipped   9 files: **/AGENTS.md, docs/adr/**, docs/notes/**
 ```
 
 ## 🎨 The 8bit style's rules

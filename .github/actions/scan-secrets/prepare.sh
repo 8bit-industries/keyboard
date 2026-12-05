@@ -14,6 +14,8 @@ github_output=${GITHUB_OUTPUT:?}        # file the step's outputs are appended t
 input_paths=${PATHS?}                   # input `paths`: one per line, empty means the checkout
 gitleaks_version=${GITLEAKS_VERSION:?}  # pinned gitleaks release
 gitleaks_sha256=${GITLEAKS_SHA256:?}    # sha256 of its release asset
+input_visibility=${VISIBILITY-}         # the event's repository visibility; empty off a runner
+on_runner=${GITHUB_ACTIONS:-false}      # true on a runner, where an unknown visibility is warned about
 # true: the scan reads what is staged too, after the history. Unset on a
 # runner; the scan-secrets pre-commit hook sets it.
 staged=${STAGED:-false}
@@ -81,19 +83,64 @@ else
   if [ "$staged" = true ]; then scanning="${scanning} · staged changes"; fi
 fi
 
+# ── repository ──────────────────────────────────────────────────────────────
+# owner/name, from the checkout's origin remote, which a runner's checkout
+# and a clone on a machine both have, for `gh` to look its visibility up.
+# Only a GitHub remote: another host's owner/name says nothing about GitHub.
+repository=$(git remote get-url origin 2> /dev/null || true)
+repository=${repository%.git}
+repository=${repository%/}
+if [[ "$repository" =~ github\.com[:/]([^/:]+)/([^/:]+)$ ]]; then
+  repository="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+else
+  repository=""
+fi
+
+# ── visibility ──────────────────────────────────────────────────────────────
+# public, private or internal, which picks the default config: from the
+# event on a runner, otherwise from `gh` for the repository found above.
+# Empty when neither knows, as on a machine without gh or offline: the scan
+# then reads the private default, and on a runner says so. An empty
+# GH_TOKEN, as off a runner, is unset so gh falls back to its own login.
+visibility=${input_visibility}
+if [ -z "${GH_TOKEN-}" ]; then unset GH_TOKEN; fi
+if [ -z "$visibility" ] && [ -n "$repository" ] && command -v gh > /dev/null 2>&1; then
+  visibility=$(gh repo view "$repository" --json visibility --jq .visibility 2> /dev/null || true)
+fi
+visibility=$(tr '[:upper:]' '[:lower:]' <<< "$visibility")
+if [ -z "$visibility" ] && [ "$on_runner" = true ]; then
+  echo "::warning::the repository's visibility is unknown, so the scan reads the private default: a public repository is not checked for private names"
+fi
+
+# The config the scan reads, as scan.sh picks it, for the heading: the
+# repository's own secret-scanner.public.toml, which a repository about to
+# go public copies, then its own secret-scanner.toml, then the org default,
+# the public one in a public repository.
+if own_config secret-scanner.public.toml; then
+  config_info=$(mark .github/configs/secret-scanner.public.toml "(repository's own)")
+elif own_config secret-scanner.toml; then
+  config_info=$(mark .github/configs/secret-scanner.toml "(repository's own)")
+elif [ "$visibility" = public ]; then
+  config_info=$(mark .github/configs/secret-scanner.public.toml "(org default, public)")
+else
+  config_info=$(mark .github/configs/secret-scanner.toml "(org default)")
+fi
+
 # ── heading ─────────────────────────────────────────────────────────────────
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "🤫 SECRET SCANNER" "gitleaks ${gitleaks_version} · ${scanning}"
+box "👾 8bit industries" "$(emoji "🤫") SECRET SCANNER" "gitleaks ${gitleaks_version} · ${scanning}"
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")"
-info config "$(mark_config secret-scanner.toml)" "${exclusions_info[@]}"
+info config "$config_info" visibility "${visibility:-unknown}" "${exclusions_info[@]}"
 echo # a blank line closes the heading
 
 # ── outputs ─────────────────────────────────────────────────────────────────
-# For the later steps: the release to install, and for the report the
-# tool and when the scan started.
+# For the later steps: the release to install, the visibility the scan
+# picks its config by, and for the report the tool and when the scan
+# started.
 echo "version=${gitleaks_version}" >> "$github_output"
 echo "sha256=${gitleaks_sha256}" >> "$github_output"
 echo "tool=gitleaks ${gitleaks_version}" >> "$github_output"
 echo "started-at=$(date +%s)" >> "$github_output"
+echo "visibility=${visibility}" >> "$github_output"
