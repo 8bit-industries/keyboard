@@ -45,5 +45,5 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/dependency-scanner.toml    (org default)
     exclusions  .github/configs/dependency-scanner.ignore  (added to the org default)
-    ⚠️ skipped  2 files: tests/fixtures/**
+    ! skipped   2 files: tests/fixtures/**
 ```

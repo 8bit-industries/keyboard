@@ -108,7 +108,7 @@ esac
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "📜 WORKFLOW SCANNER" "zizmor ${zizmor_version} · ${scanning}"
+box "👾 8bit industries" "$(emoji "📜") WORKFLOW SCANNER" "zizmor ${zizmor_version} · ${scanning}"
 inputs github-token "$token" paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")"
 info config "$(mark_config workflow-scanner.yaml)" "${exclusions_info[@]}"
 echo # a blank line closes the heading

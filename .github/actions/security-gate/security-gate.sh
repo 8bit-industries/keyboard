@@ -12,7 +12,7 @@ set -euo pipefail
 # passes in through env:, and the runner's own variables.
 action_path=${GITHUB_ACTION_PATH:?}    # this action's directory
 step_summary=${GITHUB_STEP_SUMMARY:?}  # file the job summary is appended to
-name=${NAME:?}                         # the Feature the gate guards, e.g. bootstrap
+name=${NAME:?}                         # the Component the gate guards, e.g. bootstrap
 needs=${NEEDS:?}                       # toJSON(needs) of the gate job
 detected=${DETECTED?}                  # 'true' or 'false', from detect-changes
 event=${EVENT:?}                       # github.event_name
@@ -25,7 +25,7 @@ export LC_ALL=C.UTF-8 # ${#…} counts characters, not bytes
 
 # ── title ───────────────────────────────────────────────────────────────────
 # The boxes and summary read SECURITY GATE, the one gate of every
-# Pipeline, followed by the Feature it guards: SECURITY GATE · bootstrap.
+# Pipeline, followed by the Component it guards: SECURITY GATE · bootstrap.
 title="🚧 SECURITY GATE · ${name}"
 
 # ── inputs ──────────────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ if [ "$detected" = true ]; then state="changed"; elif [ "$detected" = false ]; t
 # ── heading ─────────────────────────────────────────────────────────────────
 # The 8bit industries box and the inputs under it; the blank line after
 # them is the one before the line that opens the jobs.
-box "8bit industries" "$title" "${#jobs[@]} jobs · ${state} · ${event}"
+box "👾 8bit industries" "$(emoji "${title%% *}") ${title#* }" "${#jobs[@]} jobs · ${state} · ${event}"
 inputs name "$name"
 info event "$event" detected "${detected:-unknown}"
 
@@ -74,7 +74,7 @@ for job in "${jobs[@]}"; do
   if [ "$job" = "$first" ] && [ "$result" = success ] && [ -z "$detected" ]; then
     verdict=bad why="no detected output"
   fi
-  if [ "$verdict" = bad ]; then mark="✖"; problems+=("${job}: ${why:-$result}"); else mark="✔"; fi
+  if [ "$verdict" = bad ]; then mark="✗"; problems+=("${job}: ${why:-$result}"); else mark="✓"; fi
   if [ "$result" = skipped ] && [ "$verdict" = ok ]; then mark="○"; fi
   rows+=("${mark}"$'\t'"${job}"$'\t'"${result}"$'\t'"${why}")
 done
@@ -93,12 +93,12 @@ tool_end
 # Passed or failed, and how many jobs ran.
 ran=$(jq '[.[] | select(.result != "skipped")] | length' <<< "$needs")
 if [ "${#problems[@]}" -eq 0 ]; then
-  mark="✔" verdict="passed" what="${ran} of ${#jobs[@]} jobs ran"
+  mark="✓" verdict="passed" what="${ran} of ${#jobs[@]} jobs ran"
 else
-  mark="✖" verdict="failed" what="$(printf '%s; ' "${problems[@]}")"
+  mark="✗" verdict="failed" what="$(printf '%s; ' "${problems[@]}")"
   what="${what%; }"
 fi
-box "8bit industries" "$title" "${mark} ${verdict} · ${what}"
+box "👾 8bit industries" "$(emoji "${title%% *}") ${title#* }" "$(emoji "$mark") ${verdict} · ${what}"
 
 # ── job summary ─────────────────────────────────────────────────────────────
 # The verdict and the table of jobs.

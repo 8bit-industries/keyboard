@@ -44,5 +44,5 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/shell-linter.rc      (org default)
     exclusions  .github/configs/shell-linter.ignore  (added to the org default)
-    ⚠️ skipped  12 files: vendor/**, tests/fixtures/**
+    ! skipped   12 files: vendor/**, tests/fixtures/**
 ```

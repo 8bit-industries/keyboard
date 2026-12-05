@@ -54,7 +54,7 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/python-linter.toml   (org default)
     exclusions  .github/configs/python-linter.ignore (added to the org default)
-    ⚠️ skipped  3 files: vendor/**
+    ! skipped   3 files: vendor/**
 ```
 
 On a workstation, the same check fixes what Ruff can fix and formats the

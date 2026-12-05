@@ -61,5 +61,5 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/workflow-scanner.yaml    (org default)
     exclusions  .github/configs/workflow-scanner.ignore  (added to the org default)
-    ⚠️ skipped  1 file: vendor/**
+    ! skipped   1 file: vendor/**
 ```

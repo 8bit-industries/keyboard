@@ -4,12 +4,12 @@
 # stage. Based on Matt Pocock's wizard template (MIT):
 # https://github.com/mattpocock/skills/tree/main/skills/engineering/wizard
 #
-# Everything above the "STEPS" marker is the walkthrough library, a verbatim
-# copy of docs/agents/walkthrough/base.sh in the 8bit-industries/skills
-# repository. Never edit it in a walkthrough: change it in skills, then copy
-# it again into every walkthrough. Fetch the current one with:
-#   gh api repos/8bit-industries/skills/contents/docs/agents/walkthrough/base.sh -H "Accept: application/vnd.github.raw"
-# The script's own settings and stages go below the marker.
+# Everything above the "STEPS" marker is the walkthrough library of 8bit
+# industries, a verbatim copy of docs/agents/walkthrough/base.sh of the
+# organisation's agent docs, which the global agent instructions point to.
+# Never edit it in a walkthrough: change it at its source, then copy it again
+# into every walkthrough. The script's own settings and stages go below the
+# marker.
 
 set -euo pipefail
 

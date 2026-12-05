@@ -81,7 +81,7 @@ fi
 
 # ── heading ─────────────────────────────────────────────────────────────────
 # The 8bit industries box, the inputs under it, and a blank line.
-box "8bit industries" "🤖 ANDROID BUILDER" "${tool} · task ${task} · ${signing}"
+box "👾 8bit industries" "$(emoji "🤖") ANDROID BUILDER" "${tool} · task ${task} · ${signing}"
 inputs task "$(shown "$task" "$default_task")" \
   apk-directory "$(shown "$apk_directory" "$default_apk_directory")" \
   sign "$(shown "$sign" "$default_sign")" \

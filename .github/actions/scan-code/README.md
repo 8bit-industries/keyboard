@@ -61,5 +61,5 @@ of tracked files left out and each pattern that matched one:
 ```text
   info:
     rule packs  bash generic yaml (detected)
-    ⚠️ skipped  14 files: **/tests/**
+    ! skipped   14 files: **/tests/**
 ```

@@ -125,7 +125,7 @@ n=$(wc -l < "$runner_temp/scan-code.packs")
 if [ "$n" -eq 1 ]; then scanning="${scanning} · 1 rule pack"; else scanning="${scanning} · ${n} rule packs"; fi
 if [ "${#requested[@]}" -gt 0 ]; then how=given; else how=detected; fi
 packs_list="$(paste -sd ' ' "$runner_temp/scan-code.packs") (${how})"
-box "8bit industries" "🐛 CODE SCANNER" "opengrep ${opengrep_version} · ${scanning}"
+box "👾 8bit industries" "$(emoji "🐛") CODE SCANNER" "opengrep ${opengrep_version} · ${scanning}"
 languages=${input_languages:-detect}
 if [ "$input_languages" = "$default_languages" ]; then languages=$(mark "$languages" "(default)"); fi
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")" languages "$languages"

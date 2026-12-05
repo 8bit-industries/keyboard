@@ -32,29 +32,50 @@
 # first step runs.
 #
 # A step's output is shown with GitHub's workflow commands turned into
-# terminal lines: `::error file=F,line=L::message` becomes
-# `error  F:L  message`, a warning or notice the same, and a group (an
-# Install step's) is framed as a tool's output is, `::group::Title` as a
-# blank line and `── Title ───…`, `::endgroup::` as the line below it;
+# terminal lines, as the 8bit walkthroughs print theirs:
+# `::error file=F,line=L::message` becomes `✗ F:L  message` in bold red, a
+# warning `! F:L  message` in bold amber, a notice `ℹ message` with a bold mark; a
+# group (an Install step's) is framed as a tool's output is, `::group::Title`
+# as a blank line and `── Title ───…`, `::endgroup::` as the line below it;
 # `::add-mask::` goes; an annotation's title, a scan's rule, comes before its
 # message. In colour when the output is a terminal and NO_COLOR is unset.
 # The Report step's link to a job summary, which a machine has none of, goes
 # too: its findings stay, as they show only once.
 #
-# Tools go to ~/.cache/8bit-industries/tools/<action> (INSTALL_DIR), which
+# Tools go to ~/.8bit/actions/<action> (INSTALL_DIR), which
 # needs no root and is on the PATH of every step; an Install step that finds
 # its pinned release there installs nothing. Needs bash 4, jq and yq (either
 # the Go or the Python one).
 set -euo pipefail
 
-die() { printf 'run-action: %s\n' "$1" >&2; exit 2; }
+# ── colours and messages ────────────────────────────────────────────────────
+# error() and the colours of the 8bit walkthroughs, copied verbatim from
+# docs/agents/walkthrough/base.sh of the organisation's agent docs, but for the
+# colours this script does not use: change them there and copy them again.
+# Empty when the output is not a terminal, so logs stay plain.
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && (( $(tput colors 2>/dev/null || echo 0) >= 8 )); then
+  BOLD=$(tput bold) RESET=$(tput sgr0)
+  # A warning in bold amber (bold yellow without 256 colours), an error in
+  # bold red.
+  if (( "$(tput colors)" >= 256 )); then AMBER="$BOLD$(tput setaf 214)"; else AMBER="$BOLD$(tput setaf 3)"; fi
+  ERROR=$BOLD$(tput setaf 1)
+else
+  BOLD="" RESET="" AMBER="" ERROR=""
+fi
+
+# None with NO_COLOR either.
+if [ -n "${NO_COLOR-}" ]; then BOLD="" RESET="" AMBER="" ERROR=""; fi
+
+# error goes to stderr, so it is in colour only when stderr is a terminal too.
+error() { local c=""; if [[ -t 2 ]]; then c=$ERROR; fi; printf '  %s✗ %s%s\n' "$c" "$1" "${c:+$RESET}" >&2; }
+
+die() { error "run-action: $1"; exit 2; }
 usage="usage: $0 <action> [--env NAME=VALUE]... [--paths-from-args] [<file>...] | --check <action>"
 
 # ── parameters ──────────────────────────────────────────────────────────────
 # Everything this script reads from the environment.
 # Where the tools of every action are kept between runs.
-tools=${TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/8bit-industries/tools}
-
+tools=${TOOLS_DIR:-$HOME/.8bit/actions}
 # ── arguments ───────────────────────────────────────────────────────────────
 check=false
 if [ "${1-}" = --check ]; then check=true; shift; fi
@@ -155,6 +176,31 @@ while IFS= read -r -d '' value; do
 done < <(jq -j '(.inputs // {}) | to_entries[] | (.value.default // "" | tostring), "\u0000"' <<< "$json")
 if [ "$check" = true ]; then exit 0; fi
 
+# The terminal's width, for the frame lines of box.sh and of show(): read
+# here, as a step's output is piped and the step can't see the terminal.
+# Only in the terminal's foreground: a background process that touches it is
+# stopped, as a bats test would be. timeout (gtimeout on macOS) ends the read
+# if it blocks anyway; --foreground keeps stty in this foreground group,
+# which timeout would otherwise move it out of, and so stop it. Without
+# either, the read runs as it is: it is in the foreground.
+if [ -z "${BOX_COLS:-}" ] && ps -o pgid=,tpgid= -p $$ 2>/dev/null | awk '$1 != $2 { exit 1 }'; then
+  limit=()
+  if command -v timeout > /dev/null; then limit=(timeout --foreground -k 1 1)
+  elif command -v gtimeout > /dev/null; then limit=(gtimeout --foreground -k 1 1); fi
+  BOX_COLS=$( { ${limit[@]+"${limit[@]}"} stty size < /dev/tty | cut -d' ' -f2; } 2>/dev/null || true)
+  if [ -n "$BOX_COLS" ]; then export BOX_COLS; fi
+fi
+# The width of show()'s group lines: box.sh's frame lines, 72 at most.
+show_width=72
+case "${BOX_COLS:-}" in
+  '' | *[!0-9]* | ?????*) ;;
+  *)
+    if [ "$((10#$BOX_COLS - 2))" -lt "$show_width" ]; then show_width=$((10#$BOX_COLS - 2)); fi
+    if [ "$show_width" -lt 20 ]; then show_width=20; fi
+    ;;
+esac
+
+
 # ── inputs ──────────────────────────────────────────────────────────────────
 # Each at its default, and `paths` the files given when asked.
 while IFS= read -r -d '' input && IFS= read -r -d '' value; do
@@ -197,14 +243,11 @@ if [ -n "$index" ]; then export GIT_INDEX_FILE=$index; fi
 # ── workflow commands ───────────────────────────────────────────────────────
 # show <report>: a step's output, its workflow commands turned into terminal
 # lines; with `true`, the Report step's summary link is dropped too.
-if [ -t 1 ] && [ -z "${NO_COLOR-}" ]; then
-  colours=$'\e[31m\t\e[33m\t\e[34m\t\e[2m\t\e[0m'
-else
-  colours=$'\t\t\t\t'
-fi
+# The colours of the walkthroughs' error, warn and notice lines.
+colours="$ERROR"$'\t'"$AMBER"$'\t'"$BOLD"$'\t'"$RESET"
 show() {
-  awk -v report="$1" -v colours="$colours" -v width=72 '
-    BEGIN { split(colours, c, "\t"); red = c[1]; yellow = c[2]; blue = c[3]; dim = c[4]; off = c[5] }
+  awk -v report="$1" -v colours="$colours" -v width="$show_width" '
+    BEGIN { split(colours, c, "\t"); red = c[1]; amber = c[2]; bold = c[3]; off = c[4] }
     # Workflow-command escapes: % CR LF in a message, and : , in a property.
     function data(s) { gsub(/%0D/, "", s); gsub(/%0A/, " ", s); gsub(/%25/, "%", s); return s }
     function prop(s) { gsub(/%3A/, ":", s); gsub(/%2C/, ",", s); return data(s) }
@@ -220,8 +263,15 @@ show() {
       message = data(substr(rest, 3))
       where = ("file" in p) ? p["file"] (("line" in p) ? ":" p["line"] : "") "  " : ""
       title = ("title" in p) ? p["title"] "  " : ""
-      colour = level == "error" ? red : level == "warning" ? yellow : blue
-      printf "%s%-7s %s%s%s%s\n", colour, level, title, where, message, off
+      # As error, warn and notice of the walkthroughs print a line: a notice
+      # with its mark in bold and the text plain.
+      if (level == "error" || level == "warning") {
+        mark = level == "error" ? "✗ " : "! "
+        colour = level == "error" ? red : amber
+        printf "  %s%s%s%s%s%s\n", colour, mark, title, where, message, off
+      } else {
+        printf "  %sℹ%s %s%s%s\n", bold, off, title, where, message
+      }
       next
     }
     # rule(text): `── text ` and as many ─ as make it as wide as the lines of

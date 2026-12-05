@@ -65,9 +65,15 @@ echo "reports=${reports}" >> "$github_output"
 # osv-scanner over every lockfile under the targets. Finding no package at
 # all is a failure: the scan was asked for, so its paths are wrong.
 # osv-scanner exits 128 for that, and its other codes are kept as they are.
+# --no-ignore, as git has already split the files: what a .gitignore
+# matches is untracked, and left out above. osv-scanner's own reading of
+# .gitignore goes wrong in a linked worktree, whose .git is a file: it takes
+# the repository above it for the worktree's own, and that one's
+# .gitignore, which leaves out its .worktrees/, leaves out every directory
+# of the worktree.
 status=0
 tool_start "$tool"
-osv-scanner scan source --config "$config" --recursive \
+osv-scanner scan source --config "$config" --recursive --no-ignore \
   --format sarif --output-file "$reports/dependencies.sarif" -- "${targets[@]}" || status=$?
 tool_end
 if [ "$status" -eq 128 ]; then

@@ -45,5 +45,5 @@ of tracked files left out and each pattern that matched one:
     config        .github/configs/workflow-linter.yaml    (org default)
     shellcheckrc  .github/configs/shell-linter.rc         (org default)
     exclusions    .github/configs/workflow-linter.ignore  (added to the org default)
-    ⚠️ skipped    1 file: .github/workflows/upstream.yaml
+    ! skipped     1 file: .github/workflows/upstream.yaml
 ```

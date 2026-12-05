@@ -30,6 +30,12 @@ still found. Findings are redacted in the log.
   ([gitleaks](https://github.com/gitleaks/gitleaks#configuration)) holds the
   rules and every accepted finding, as an allowlist with its reason. A
   repository's own file replaces the default.
+- **Public repositories:**
+  a public repository reads `.github/configs/secret-scanner.public.toml` by
+  default, which also fails when a file names a private repository of the
+  maintainers, and lists the public ones it allows. A private repository
+  about to go public commits its own copy of it, which comes first, so it is
+  checked as public before it is.
 - **Exclusions:**
   `.github/configs/secret-scanner.ignore`
   holds the paths whose history is not scanned at all, one
@@ -51,5 +57,5 @@ of tracked files left out and each pattern that matched one:
   info:
     config      .github/configs/secret-scanner.toml    (org default)
     exclusions  .github/configs/secret-scanner.ignore  (added to the org default)
-    ⚠️ skipped  3 files: tests/fixtures/**
+    ! skipped   3 files: tests/fixtures/**
 ```

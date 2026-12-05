@@ -7,7 +7,7 @@ on:
     inputs:
       paths:
         description: >-
-          Paths that belong to the Feature, one glob per line, relative to
+          Paths that belong to the Component, one glob per line, relative to
           the repository root, e.g. src/bootstrap/**.
         type: string
         required: true
@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   # Its id and name are the template's, and the action's. The calling job has
-  # the same id and is named for the Pipeline's Feature with its emoji, so
-  # the check reads `<emoji> <feature> / 🕵️ detect-changes`. The workflow's
+  # the same id and is named for the Pipeline's Component with its emoji, so
+  # the check reads `<emoji> <component> / 🕵️ detect-changes`. The workflow's
   # outputs above read from this job by its id: rename both together.
   detect-changes:
     name: 🕵️ detect-changes

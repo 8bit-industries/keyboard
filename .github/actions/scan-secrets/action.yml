@@ -8,6 +8,10 @@ description: >-
   shallow clone scans only what it has.
   Leaves out what default.ignore beside this action and the repository's
   .github/configs/secret-scanner.ignore match, in the staged changes too.
+  Reads the repository's own .github/configs/secret-scanner.public.toml or
+  secret-scanner.toml, otherwise the org default: in a public repository the
+  public one, which also fails on the name of a private repository of
+  8bit-industries.
   Fails when no commit touches the paths.
 
 inputs:
@@ -32,6 +36,10 @@ runs:
         # Through the environment rather than interpolated into the script,
         # so the input cannot inject shell.
         PATHS: ${{ inputs.paths }}
+        # public, private or internal, which picks the default config.
+        VISIBILITY: ${{ github.event.repository.visibility }}
+        # For `gh repo view` when the event carries no visibility.
+        GH_TOKEN: ${{ github.token }}
       run: '"$GITHUB_ACTION_PATH/prepare.sh"'
 
     - name: Install scanner
@@ -46,6 +54,7 @@ runs:
       shell: bash
       env:
         TOOL: ${{ steps.prepare.outputs.tool }}
+        VISIBILITY: ${{ steps.prepare.outputs.visibility }}
       run: '"$GITHUB_ACTION_PATH/scan.sh"'
 
     # Annotations, the result box with a link to the job summary, the log

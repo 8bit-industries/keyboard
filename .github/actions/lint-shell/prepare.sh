@@ -72,7 +72,7 @@ exclusions "$action_path/default.ignore" .github/configs/shell-linter.ignore \
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "🐚 SHELL LINTER" "shellcheck ${shellcheck_version} · ${linting} · from ${severity}"
+box "👾 8bit industries" "$(emoji "🐚") SHELL LINTER" "shellcheck ${shellcheck_version} · ${linting} · severity ${severity}"
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")" severity "$(mark_default "$severity" "$default_severity")"
 info config "$(mark_config shell-linter.rc)" "${exclusions_info[@]}"
 echo # a blank line closes the heading

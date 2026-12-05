@@ -61,7 +61,7 @@ exclusions "$action_path/default.ignore" .github/configs/python-linter.ignore \
 # The 8bit industries box, the inputs, the configuration, the repository's
 # own .ignore when it has one and what the exclusions skipped, and a blank
 # line.
-box "8bit industries" "🐍 PYTHON LINTER" "ruff ${ruff_version} · ${linting}"
+box "👾 8bit industries" "$(emoji "🐍") PYTHON LINTER" "ruff ${ruff_version} · ${linting}"
 inputs paths "$(mark_default "$(tr '\0' '\n' < "$paths")" "$default_paths")"
 info config "$(mark_config python-linter.toml)" "${exclusions_info[@]}"
 echo # a blank line closes the heading
