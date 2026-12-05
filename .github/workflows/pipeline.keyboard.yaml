@@ -15,7 +15,7 @@ run-name: "keyboard ${{ github.head_ref || github.ref_name }}${{ github.event.pu
 # the branches cut from it.
 #
 # `detect-changes` first, then the checks, then `security-gate`, then the
-# release. The first and the last job are named for the Feature, so the one
+# release. The first and the last job are named for the Component, so the one
 # required check reads `⌨️ keyboard / 🚧 security-gate`. The test, build
 # and release jobs call one action each. The job.*.yaml templates other than
 # job.version.yaml, and every action under .github/actions, are Copies of
