@@ -3,7 +3,7 @@
 # the global git hook runs it before this file.
 repos:
   - repo: https://github.com/8bit-industries/actions
-    rev: 114bc0b2ca7dd3ed40e492e224e305a6840375ce
+    rev: 0ef15d3faf3c617e412da2f7887067df97e7da0e
     hooks:
       - id: scan-workflows
       - id: scan-dependencies
