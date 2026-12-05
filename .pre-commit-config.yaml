@@ -11,3 +11,4 @@ repos:
       - id: lint-workflows
       - id: lint-shell
       - id: lint-markdown
+      - id: lint-agents
