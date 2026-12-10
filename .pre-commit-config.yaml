@@ -1,5 +1,5 @@
 # The Pipeline's checks that 8bit-industries/actions offers as hooks, run
-# before every commit over the whole repository. scan-secrets is left out:
+# before every push over the whole repository. scan-secrets is left out:
 # the global git hook runs it before this file.
 repos:
   - repo: https://github.com/8bit-industries/actions
