@@ -1,10 +1,103 @@
-# The checks of this repository's Pipelines before every push: `checks`
-# reads them from .github/workflows/pipeline.*.yaml and runs them side by
-# side, so a check added to or dropped from a Pipeline needs no change here
-# (ADR 0008 of 8bit-industries/actions). The secret scan is not among them:
-# the global git hook runs it before every commit.
+# pre-commit configuration: the checks of pipeline.keyboard.yaml, run before
+# every push and none before a commit, with the same tools, versions and
+# config files. https://pre-commit.com
+#
+# From template.pre-commit-config.yaml of the lint-hooks action. The tools'
+# own hooks at the versions the actions pin; then, as `repo: local`, the
+# hooks of the copied actions, which run their scripts from this checkout:
+# a public repository doesn't clone the organisation's actions to run them.
+# `🧹 lint / 🪝 hooks` holds this file to the pipeline.
+#
+# Install it once per clone with `pre-commit install`. The hooks need
+# Docker, Node.js with npx (markdown) and opengrep on the PATH (code).
+
+# `pre-commit install` sets up the push hook alone, and every hook runs
+# before a push only.
+default_install_hook_types: [pre-push]
+default_stages: [pre-push]
+
 repos:
-  - repo: https://github.com/8bit-industries/actions
-    rev: fa129fab12c2fec660a1005dd28a64ce3e1ef267
+  # The tools' own hooks, at the versions the actions pin.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
     hooks:
-      - id: checks
+      # Offline, as in every repository but actions.
+      - id: zizmor
+        alias: scan-workflows
+        name: 🛡️ scan / 📜 workflows
+        args: [--no-progress, --no-online-audits, --config, .github/configs/zizmor.yml, .]
+        pass_filenames: false
+        always_run: true
+
+  - repo: https://github.com/google/osv-scanner
+    rev: v2.8.0
+    hooks:
+      # The gradle.lockfile of each project.
+      - id: osv-scanner-docker
+        alias: scan-dependencies
+        name: 🛡️ scan / 🕸️ dependencies
+        args: [scan, source, --recursive, .]
+        pass_filenames: false
+        always_run: true
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint-docker
+        alias: lint-workflows
+        name: 🧹 lint / 🧽 workflows
+        args: [-config-file, .github/configs/actionlint.yaml]
+        pass_filenames: false
+        always_run: true
+
+  # The checks no tool's own hook runs over the whole repository, from the
+  # copies of the actions in .github/actions/.
+  - repo: local
+    hooks:
+      # The commits a push sends; needs Docker.
+      - id: scan-secrets
+        name: 🛡️ scan / 🤫 secrets
+        language: script
+        entry: .github/actions/scan-secrets/hook.sh
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+      # Needs opengrep on the PATH.
+      - id: scan-code
+        name: 🛡️ scan / 🐛 code
+        language: script
+        entry: .github/actions/scan-code/scan.sh
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+      # Needs Node.js with npx.
+      - id: lint-markdown
+        name: 🧹 lint / 📝 markdown
+        language: script
+        entry: .github/actions/lint-markdown/hook.sh
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+      # The pipeline's shell-exclude, upstream's scripts; needs Docker.
+      - id: lint-shell
+        name: 🧹 lint / 🐚 shell
+        language: script
+        entry: .github/actions/lint-shell/hook.sh
+        args: [app/src/main/jni/run-tests.sh, gradlew]
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+      - id: lint-agents
+        name: 🧹 lint / 🤖 agents
+        language: script
+        entry: .github/actions/lint-agents/lint.sh
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+      - id: lint-hooks
+        name: 🧹 lint / 🪝 hooks
+        language: script
+        entry: .github/actions/lint-hooks/lint.sh
+        always_run: true
+        pass_filenames: false
+        require_serial: true

@@ -9,7 +9,7 @@ version is always the project's own.
 > ⚠️ Fails when the project has no executable `gradlew`.
 
 ```yaml
-- uses: 8bit-industries/actions/.github/actions/run-gradle@main
+- uses: $/.github/actions/run-gradle
   with:
     # Required. The Gradle task.
     task: assembleRelease

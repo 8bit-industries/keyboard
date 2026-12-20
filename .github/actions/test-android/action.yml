@@ -1,5 +1,5 @@
-# Copy of the 8bit-industries shared action test-android.
-# Do not edit it here: change the source and copy it again.
+# This repository's own action, test-android: the organisation's actions no longer
+# carry the Android ones, so it is changed here.
 name: Test Android
 description: >-
   Run the unit tests of the checked-out Gradle project, Android or not,
@@ -37,16 +37,15 @@ runs:
         # Through the environment rather than interpolated into the script,
         # so an input cannot inject shell.
         TASK: ${{ inputs.task }}
-        ARGUMENTS: ${{ inputs.arguments }}
         JAVA_VERSION: ${{ inputs.java-version }}
         DIRECTORY: ${{ inputs.directory }}
       run: '"$GITHUB_ACTION_PATH/prepare.sh"'
 
-    # By its full reference at @main: in a composite action `./` is the
-    # calling job's checkout, not this action's repository. In a Copy it
-    # is ./.github/actions/setup-gradle, the copy made beside this one.
+    # `$/` is this repository at the commit that runs, whatever the calling
+    # job checked out.
     - name: Set up Gradle
-      uses: ./.github/actions/setup-gradle
+      id: setup
+      uses: $/.github/actions/setup-gradle
       with:
         java-version: ${{ steps.prepare.outputs.java-version }}
 
@@ -60,24 +59,19 @@ runs:
         TASK: ${{ steps.prepare.outputs.task }}
         ARGUMENTS: ${{ inputs.arguments }}
         DIRECTORY: ${{ steps.prepare.outputs.directory }}
-        TOOL: ${{ steps.prepare.outputs.tool }}
       run: '"$GITHUB_ACTION_PATH/test.sh"'
 
-    # Annotations, the result box with a link to the job summary, the log
-    # list and the summary table, from the SARIF written above, whether the
+    # Each failing test as an annotation, and the job summary: the verdict
+    # and a table of the failures, from the SARIF written above, whether the
     # tests passed or not. Run from the same checkout as this action.
     - name: Report
       if: always()
       shell: bash
       env:
-        TITLE: 🤖 ANDROID TESTER
-        KIND: test
-        TOOL: ${{ steps.prepare.outputs.tool }}
-        REPORTS: ${{ steps.test.outputs.reports }}
-        OUTCOME: ${{ steps.test.outcome }}
-        STARTED_AT: ${{ steps.prepare.outputs.started-at }}
+        TITLE: 🤖 android
+        OUTCOME: ${{ contains(steps.*.outcome, 'failure') && 'failure' || contains(steps.*.outcome, 'cancelled') && 'cancelled' || 'success' }}
+        SARIF: ${{ steps.test.outputs.reports }}
         DEFAULT_LEVEL: error
-        CHECK_RUN_ID: ${{ job.check_run_id }}
       run: '"$GITHUB_ACTION_PATH/../../scripts/report.sh"'
 
     # Here rather than in the calling job: the action knows the project's

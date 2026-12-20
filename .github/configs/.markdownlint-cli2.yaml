@@ -1,0 +1,40 @@
+# markdownlint-cli2: this repository's settings for `🧹 lint / 📝 markdown`,
+# on top of the 8bit style in .github/configs/markdownlint/; the template is
+# template.markdownlint-cli2.yaml of the lint-markdown action.
+# Reference: https://github.com/DavidAnson/markdownlint-cli2#markdownlint-cli2yaml
+
+# Files left out. This list replaces the style's own, so it starts as a
+# copy of it.
+ignores:
+  # Written for agents: instructions, context and skills.
+  - "**/AGENTS.md"
+  - "**/CLAUDE.md"
+  - "**/CONTEXT.md"
+  - "**/CONTEXT-MAP.md"
+  - "**/GLOSSARY.md"
+  - "**/GLOSSARY-MAP.md"
+  - "**/SKILL.md"
+  - ".github/copilot-instructions.md"
+  - ".claude/**"
+  - "docs/agents/**"
+  - "**/template.agent-linter.md"
+  - ".github/configs/agent-linter.md"
+  # Decision records keep the form they were written in.
+  - "docs/adr/**"
+  # Read by GitHub, not by people.
+  - ".github/ISSUE_TEMPLATE/**"
+  - ".github/PULL_REQUEST_TEMPLATE/**"
+  - ".github/pull_request_template.md"
+  # Generated or taken over from elsewhere.
+  - "**/CHANGELOG.md"
+  - "**/LICENSE.md"
+  - "**/node_modules/**"
+  - "**/vendor/**"
+  # Upstream HeliBoard's docs, not the fork's own, for the same reason as
+  # .semgrepignore: rewriting them in the 8bit style would make every
+  # upstream release a merge conflict.
+  - README.md
+  - CONTRIBUTING.md
+  - AI_USAGE.md
+  - layouts.md
+  - tools/**/*.md

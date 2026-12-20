@@ -1,5 +1,5 @@
-# Copy of the 8bit-industries shared action run-gradle.
-# Do not edit it here: change the source and copy it again.
+# This repository's own action, run-gradle: the organisation's actions no longer
+# carry the Android ones, so it is changed here.
 name: Run Gradle
 description: >-
   Run one task of the checked-out project through its Gradle wrapper. Needs

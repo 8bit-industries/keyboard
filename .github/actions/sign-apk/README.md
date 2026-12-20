@@ -15,7 +15,7 @@ certificate digest, so a reader can confirm which key signed it.
 > GitHub's Ubuntu runners ship them.
 
 ```yaml
-- uses: 8bit-industries/actions/.github/actions/sign-apk@main
+- uses: $/.github/actions/sign-apk
   with:
     # Required. The directory of the unsigned APKs, replaced by signed ones.
     apk-directory: app/build/outputs/apk/release

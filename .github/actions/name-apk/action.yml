@@ -1,5 +1,5 @@
-# Copy of the 8bit-industries shared action name-apk.
-# Do not edit it here: change the source and copy it again.
+# This repository's own action, name-apk: the organisation's actions no longer
+# carry the Android ones, so it is changed here.
 name: Name APK
 description: >-
   Give the one APK in a directory the name of this run, read its version
@@ -34,12 +34,6 @@ outputs:
   version-code:
     description: versionCode of the APK.
     value: ${{ steps.version.outputs.code }}
-  summary-file:
-    description: >-
-      Markdown file with the APK's name, version, whether it is signed and its
-      checksum, for the calling action's Report step to add to the job
-      summary.
-    value: ${{ steps.version.outputs.summary-file }}
 
 runs:
   using: composite

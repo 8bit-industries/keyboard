@@ -8,10 +8,9 @@ and [name-apk](../name-apk/README.md). An unsigned build gets `-unsigned`
 appended to its name. When any step fails, it uploads Gradle's reports
 instead, as the artifact `build-reports`.
 
-When it is done, whether the build succeeded or not, a result box in the
-log and the run's summary page show the APK's name, whether it is signed
-and its version, with a link to the APK's artifact. The summary page also
-carries the APK's checksum.
+When it is done, the run's summary page shows the APK's name, whether it is
+signed, its version and its checksum, then the build's verdict, whether the
+build succeeded or not.
 
 > ⚠️ Needs a checkout of the Android project first.
 
@@ -41,10 +40,8 @@ build:
   outputs:
     artifact-name: ${{ steps.build.outputs.artifact-name }}
   steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - uses: 8bit-industries/actions/.github/actions/build-android@main
+    - uses: $/.github/actions/checkout
+    - uses: $/.github/actions/build-android
       id: build
       with:
         # Required. The APK's name without .apk, which is also the artifact's.

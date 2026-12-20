@@ -16,13 +16,6 @@ github_output=${GITHUB_OUTPUT:?}     # file the step's outputs are appended to
 task=${TASK:?}                       # the Gradle task, e.g. testDebugUnitTest
 arguments=${ARGUMENTS-}              # extra arguments, space-separated; may be empty
 directory=${DIRECTORY:-.}            # this directory, relative to the checkout, for the SARIF's paths
-tool=${TOOL:-gradle}                 # for the line above Gradle's output; its name when unset
-
-# ── helpers ─────────────────────────────────────────────────────────────────
-# tool_start and tool_end, the lines around the tool's own output.
-export LC_ALL=C.UTF-8 # ${#…} counts characters, not bytes
-# shellcheck source=../../scripts/box.sh
-. "$action_path/../../scripts/box.sh"
 
 # ── reports ─────────────────────────────────────────────────────────────────
 # Where the SARIF goes, set as the step's output before Gradle runs, so the
@@ -37,9 +30,7 @@ echo "reports=${reports}" >> "$github_output"
 # terminal. Gradle's exit code is the step's.
 read -r -a words <<< "$arguments"
 status=0
-tool_start "$tool"
 ./gradlew "$task" "${words[@]}" < /dev/null || status=$?
-tool_end
 
 # ── results ─────────────────────────────────────────────────────────────────
 # Gradle writes one JUnit XML file per test class, under

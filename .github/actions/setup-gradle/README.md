@@ -8,7 +8,7 @@ cached between runs.
 > can't plant anything in the cache that a release build reads.
 
 ```yaml
-- uses: 8bit-industries/actions/.github/actions/setup-gradle@main
+- uses: $/.github/actions/setup-gradle
   with:
     # Optional. The JDK major version. Default: 17.
     java-version: "17"

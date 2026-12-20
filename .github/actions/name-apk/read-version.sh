@@ -3,9 +3,8 @@
 #
 # Reads versionName and versionCode from the APK with aapt2, fails when an
 # expected versionName is given and differs, and writes both as the step's
-# outputs `name` and `code`. The APK's name, version and checksum go into a
-# markdown file, output as `summary-file`, which the calling action's Report
-# step appends to the job summary: this step writes none itself.
+# outputs `name` and `code`. The APK's name, version and checksum go on the
+# job summary, above the verdict of the calling action's Report step.
 set -euo pipefail
 
 # ── parameters ──────────────────────────────────────────────────────────────
@@ -15,7 +14,7 @@ apk_directory=${APK_DIRECTORY:?}            # the directory holding the APK
 signed=${SIGNED:?}                          # 'true' or 'false'
 expected=${EXPECTED_VERSION_NAME-}          # versionName wanted; may be empty
 android_home=${ANDROID_HOME:?}              # the Android SDK, the runner's
-runner_temp=${RUNNER_TEMP:?}                # the runner's scratch directory
+step_summary=${GITHUB_STEP_SUMMARY:?}       # file the job summary is appended to
 github_output=${GITHUB_OUTPUT:?}            # the step's outputs
 
 # ── aapt2 ───────────────────────────────────────────────────────────────────
@@ -49,7 +48,6 @@ fi
 # ── summary ─────────────────────────────────────────────────────────────────
 # For the job summary: the APK, its version, whether it is signed, and its
 # checksum.
-summary="$runner_temp/name-apk-summary.md"
 {
   echo "#### 🤖 $(basename "$apk")"
   echo
@@ -58,11 +56,10 @@ summary="$runner_temp/name-apk-summary.md"
   echo '```'
   (cd "$apk_directory" && sha256sum -- "$(basename "$apk")")
   echo '```'
-} > "$summary"
+} >> "$step_summary"
 
 # ── outputs ─────────────────────────────────────────────────────────────────
 {
   echo "name=${name}"
   echo "code=${code}"
-  echo "summary-file=${summary}"
 } >> "$github_output"
