@@ -63,9 +63,9 @@ tilde() { printf '%s' "${1/#$HOME/\~}"; }
 heading() { printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"; }
 
 # ── the 8bit box ──────────────────────────────────────────────────────────
-# box, width_of, tool_start and tool_end are copied from 8bit-industries/actions,
-# .github/scripts/box.sh, the box of every 8bit action's log: change them
-# there and copy them again.
+# box, width_of, tool_start and tool_end were copied from the box the 8bit
+# actions once drew in every log. The actions draw it no more, so they are
+# this script's own now.
 
 # box <line> <line> <line> [<line> ...]: the box, sized to its longest line,
 # the logo on the left and vertically centred beside the lines, after a
@@ -149,10 +149,9 @@ width_of() {
 # tool_start <tool>: a line opening the tool's own output, after a blank
 # line, as `── <tool> ───…`; tool_end: the line closing it. Both are as wide
 # as rule_width, so the two frame what the tool printed. They fit a narrower
-# terminal, so they don't wrap: its width from BOX_COLS (run-action.sh sets
-# it, as a step's output is piped), else from tput when the output is the
-# terminal. Never from /dev/tty: a background process that touches the
-# terminal is stopped. In CI they stay 72.
+# terminal, so they don't wrap: its width from BOX_COLS when set, else from
+# tput when the output is the terminal. Never from /dev/tty: a background
+# process that touches the terminal is stopped. In CI they stay 72.
 rule_width=72
 _box_cols=${BOX_COLS:-}
 if [ -z "$_box_cols" ] && [ -t 1 ]; then _box_cols=$(tput cols 2>/dev/null || true); fi

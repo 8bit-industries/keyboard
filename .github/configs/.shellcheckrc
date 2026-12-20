@@ -1,0 +1,7 @@
+# shellcheck: this repository's settings for `🧹 lint / 🐚 shell`, on top of
+# shellcheck's defaults; template.shellcheckrc of the lint-shell action lists
+# every setting. Reference: https://github.com/koalaman/shellcheck/wiki/Directive
+#
+# Follow a sourced file, from the directory of the script that sources it.
+external-sources=true
+source-path=SCRIPTDIR

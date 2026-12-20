@@ -1,0 +1,10 @@
+# zizmor: this repository's settings for `🛡️ scan / 📜 workflows`, on top of
+# zizmor's defaults; template.zizmor.yml of the scan-workflows action lists
+# every setting. Reference: https://docs.zizmor.sh/configuration/
+rules:
+  # Every action pinned to a commit, the organisation's own at a branch.
+  unpinned-uses:
+    config:
+      policies:
+        "8bit-industries/*": ref-pin
+        "*": hash-pin

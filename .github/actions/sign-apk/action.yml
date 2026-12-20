@@ -1,5 +1,5 @@
-# Copy of the 8bit-industries shared action sign-apk.
-# Do not edit it here: change the source and copy it again.
+# This repository's own action, sign-apk: the organisation's actions no longer
+# carry the Android ones, so it is changed here.
 name: Sign APK
 description: >-
   Align and sign every APK in a directory, in place, with a keystore passed

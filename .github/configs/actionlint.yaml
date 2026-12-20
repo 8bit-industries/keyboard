@@ -1,0 +1,12 @@
+# actionlint: this repository's settings for `🧹 lint / 🧽 workflows`, on top
+# of actionlint's defaults; template.actionlint.yaml of the lint-workflows
+# action lists every setting.
+# Reference: https://github.com/rhysd/actionlint/blob/main/docs/config.md
+paths:
+  # GitHub's `$/`, this repository at the commit that runs, which the
+  # reusable workflows and the pipeline call their actions with, and which
+  # actionlint doesn't know yet.
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      - 'specifying action "\$/[^"]+" in invalid format because ref is missing'
+      - 'reusable workflow call "\$/[^"]+" at "uses" is not following the format'

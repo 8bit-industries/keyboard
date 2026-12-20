@@ -17,11 +17,19 @@ run-name: "keyboard ${{ github.head_ref || github.ref_name }}${{ github.event.pu
 # `detect-changes` first, then the checks, then `security-gate`, then the
 # release. The first and the last job are named for the Component, so the one
 # required check reads `⌨️ keyboard / 🚧 security-gate`. The test, build
-# and release jobs call one action each. The job.*.yaml templates other than
-# job.version.yaml, and every action under .github/actions, are Copies of
-# the 8bit-industries building blocks, made with copy-job-templates.sh and
-# never edited here: a public repository cannot call a private one's
-# workflows or actions.
+# and release jobs call one action each.
+#
+# A public repository cannot call a private one's workflows or actions, so
+# job.detect-changes, job.scan, job.lint and job.security-gate, the actions
+# they call, release-github, .github/scripts/report.sh and
+# .github/configs/markdownlint/ are copies of 8bit-industries/actions, never
+# edited here: change the source and copy it again. job.version.yaml,
+# .github/scripts/version.sh and the Android actions (build-android,
+# test-android, setup-gradle, run-gradle, sign-apk, name-apk) are this
+# repository's own. All are called as `$/`, this repository at the commit
+# that runs. Every reusable workflow runs on GitHub's hosted runners,
+# `runner: github`: the organisation's own Runner group refuses public
+# repositories.
 #
 # Every run is given a version first, and the APK is named after it:
 #
@@ -61,8 +69,9 @@ jobs:
   # changed, so "Run workflow" on beta still releases.
   detect-changes:
     name: ⌨️ keyboard
-    uses: ./.github/workflows/job.detect-changes.yaml
+    uses: $/.github/workflows/job.detect-changes.yaml
     with:
+      runner: github
       paths: |
         app/**
         tools/**
@@ -77,39 +86,48 @@ jobs:
   # The checks start right after detect-changes, in parallel.
   #
   # Every scan covers the whole checkout. `🛡️ scan / 🐛 code` leaves out
-  # upstream HeliBoard's code, in .github/configs/code-scanner.ignore, so it
-  # reads the fork's own: the pipeline under .github/. The dependency scan
-  # reads the gradle.lockfile of each project, written through
+  # upstream HeliBoard's code, in .semgrepignore, so it reads the fork's
+  # own: the pipeline under .github/. The dependency scan reads the
+  # gradle.lockfile of each project, written through
   # .github/configs/pipeline.init.gradle.
   scan:
     name: 🛡️ scan
     needs: [detect-changes]
     if: needs.detect-changes.outputs.detected == 'true'
-    uses: ./.github/workflows/job.scan.yaml
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists the commits of a pull request
+    uses: $/.github/workflows/job.scan.yaml
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
     with:
-      # No infrastructure as code and no container image in this repository.
+      runner: github
+      # No infrastructure as code in this repository.
       iac: false
-      images: false
 
   # Every lint covers the whole checkout, less upstream's shell scripts and
-  # docs, in .github/configs/shell-linter.ignore and markdown-linter.ignore,
+  # docs, in shell-exclude below and in .github/configs/.markdownlint-cli2.yaml,
   # for the same reason as the code scan. The Python lint is off: the only
   # Python is upstream's own tools/ scripts, kept as HeliBoard has them, so
-  # an .ignore would leave it nothing to lint.
+  # an exclude would leave it nothing to lint.
   lint:
     name: 🧹 lint
     needs: [detect-changes]
     if: needs.detect-changes.outputs.detected == 'true'
-    uses: ./.github/workflows/job.lint.yaml
+    uses: $/.github/workflows/job.lint.yaml
     with:
+      runner: github
       python: false
+      shell-exclude: |
+        app/src/main/jni/run-tests.sh
+        gradlew
 
   # Before the build, so the build can name the APK after the version.
   version:
     name: 🏷️ version
     needs: [detect-changes]
     if: needs.detect-changes.outputs.detected == 'true'
-    uses: ./.github/workflows/job.version.yaml
+    uses: $/.github/workflows/job.version.yaml
 
   # The `runTests` build type skips the tests upstream knows to fail. Since
   # Android Gradle plugin 9, unit-test tasks exist for the debug build type
@@ -129,10 +147,8 @@ jobs:
     # A test that hangs would otherwise hold the runner for six hours.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/test-android
+      - uses: $/.github/actions/checkout
+      - uses: $/.github/actions/test-android
         with:
           task: testRunTestsUnitTest
           arguments: >-
@@ -152,11 +168,9 @@ jobs:
     outputs:
       artifact-name: ${{ steps.build.outputs.artifact-name }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - uses: $/.github/actions/checkout
       - id: build
-        uses: ./.github/actions/build-android
+        uses: $/.github/actions/build-android
         with:
           task: assembleRelease
           apk-directory: app/build/outputs/apk/release
@@ -177,9 +191,9 @@ jobs:
     name: ⌨️ keyboard
     needs: [detect-changes, scan, lint, version, test, build]
     if: always()
-    uses: ./.github/workflows/job.security-gate.yaml
+    uses: $/.github/workflows/job.security-gate.yaml
     with:
-      name: keyboard
+      runner: github
       needs: ${{ toJSON(needs) }}
       detected: ${{ needs.detect-changes.outputs.detected }}
 
@@ -197,10 +211,8 @@ jobs:
     permissions:
       contents: write # creates the release and its tag
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/release-github
+      - uses: $/.github/actions/checkout
+      - uses: $/.github/actions/release-github
         with:
           artifact-name: ${{ needs.build.outputs.artifact-name }}
           directory: ${{ runner.temp }}/release-assets

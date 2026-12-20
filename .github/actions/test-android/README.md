@@ -4,7 +4,7 @@ Proves an Android app works, or any [Gradle](https://gradle.org/) project.
 It installs a JDK and the project's own Gradle wrapper with
 [setup-gradle](../setup-gradle/README.md), runs the task that runs the unit tests, and
 reports every failing test as a finding in its test class, with the same
-result box and summary as the scans and lints.
+annotations and summary as the scans and lints.
 
 The failures come from the JUnit XML results Gradle writes under each
 module's `build/test-results`. A finding sits at the line of the test class
@@ -27,10 +27,8 @@ test:
   # A test that hangs would otherwise hold the runner for six hours.
   timeout-minutes: 30
   steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - uses: 8bit-industries/actions/.github/actions/test-android@main
+    - uses: $/.github/actions/checkout
+    - uses: $/.github/actions/test-android
       with:
         # Required. The Gradle task that runs the tests.
         task: testDebugUnitTest
