@@ -700,6 +700,7 @@ USAGE="  --keystore=FILE   The keystore to create or reuse
   OWNER/REPOSITORY  The repository to sign for (default: 8bit-industries/keyboard).
 
   It asks for the keystore password, so --yes stops at that stage."
+ENV_FILE="/dev/null" # no value is written, so no question offers an old one
 
 KEYSTORE_FILE="" # --keystore=FILE; else the default above
 KEY_ALIAS=""     # --alias=NAME; else release
@@ -764,14 +765,16 @@ fingerprint() {
 
 # repo_secret NAME VALUE: a secret on GH_REPOSITORY. Stops on failure: the
 # pipeline can't sign without all four, so a skip would only move the
-# failure to the first release.
+# failure to the first release. In the summary, + is a new secret and ~ one
+# written over; EXISTING_SECRETS has the names from before this run.
 repo_secret() {
-  local name="$1" value="$2"
+  local name="$1" value="$2" mark="+"
+  if grep -qxF -- "$name" <<< "$EXISTING_SECRETS"; then mark="~"; fi
   printf '%s' "$value" | gh secret set "$name" --repo "$GH_REPOSITORY" >/dev/null \
     || die "could not set secret $name: check gh auth status, then run it again"
   WRITTEN_SECRET+=("$name")
   done_ "set" "$name"
-  record "$name" "$GH_REPOSITORY"
+  record "$mark $name" "$GH_REPOSITORY"
 }
 
 run() {
@@ -816,10 +819,11 @@ record "keytool" "$KEYTOOL"
 EXISTING_SECRETS="$(gh secret list --repo "$GH_REPOSITORY" --json name --jq '.[].name' 2>/dev/null)" \
   || die "could not list the secrets of $GH_REPOSITORY: check your rights on it"
 if grep -qx ANDROID_KEYSTORE_BASE64 <<< "$EXISTING_SECRETS"; then
-  warn "$GH_REPOSITORY has a signing key already."
   if [[ -f "$KEYSTORE_FILE" ]]; then
+    notice "$GH_REPOSITORY has a signing key already."
     note "This run reuses the keystore in $(tilde "$KEYSTORE_FILE"): the same key again."
   else
+    warn "$GH_REPOSITORY has a signing key already."
     warn "No keystore in $(tilde "$KEYSTORE_FILE"): this run makes a NEW key."
     warn "Builds signed with it can't update an install of an earlier build."
     # A keystore under another name, such as the repository's name before a
@@ -835,7 +839,8 @@ done_stage
 
 stage "Keystore password"
 plan "One password protects the keystore." \
-  "It comes from your password manager, so it is saved before it is used."
+  "It comes from your password manager, so it is saved before it is used." \
+  "It is never saved to disk: another run asks for it again."
 step "Create an entry named '$GH_REPOSITORY Android signing key'."
 step "Generate a password of 20 or more letters and digits in it."
 step "Save the entry, then copy the password."
@@ -885,7 +890,7 @@ stage "Keystore"
 if [[ -f "$KEYSTORE_FILE" ]]; then
   plan "Reuses the keystore from an earlier run: your password opens it." \
     "Another one would be a different key."
-  record "keystore" "$KEYSTORE_FILE (reused)"
+  record "= keystore" "$KEYSTORE_FILE (reused)"
 else
   plan "Creates $(tilde "$KEYSTORE_FILE") with keytool." \
     "A PKCS12 file with a 4096-bit RSA key '$KEY_ALIAS', for 10000 days, issued to $GH_OWNER."
@@ -897,7 +902,7 @@ else
     -dname "CN=$GH_OWNER" >/dev/null 2>&1) || die "keytool could not create the keystore: check the JDK"
   keystore_opens || die "the new keystore doesn't open with the password: delete $(tilde "$KEYSTORE_FILE") and run it again"
   done_ "created" "$(tilde "$KEYSTORE_FILE")"
-  record "keystore" "$KEYSTORE_FILE (created)"
+  record "+ keystore" "$KEYSTORE_FILE (created)"
 fi
 FINGERPRINT="$(fingerprint)"
 [[ -n "$FINGERPRINT" ]] || die "could not read the certificate's fingerprint: check the keystore"
