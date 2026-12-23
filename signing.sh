@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
 #
 # An 8bit walkthrough: takes a person through a procedure, one screen per
-# stage. Based on Matt Pocock's wizard template (MIT):
-# https://github.com/mattpocock/skills/tree/main/skills/engineering/wizard
+# stage.
 #
 # Everything above the "STEPS" marker is the walkthrough library of 8bit
-# industries, a verbatim copy of docs/agents/walkthrough/base.sh of the
-# organisation's agent docs, which the global agent instructions point to.
-# Never edit it in a walkthrough: change it at its source, then copy it again
-# into every walkthrough. The script's own settings and stages go below the
-# marker.
+# industries, a verbatim copy of src/skills/walkthrough/base.sh of the
+# organisation's skills. Never edit it in a walkthrough: change it at its
+# source, then copy it again into every walkthrough. The script's own
+# settings and stages go below the marker.
 
 set -euo pipefail
 
 # bash 4.4 or newer: before it, set -u treats an empty array as unset, and
 # macOS's /bin/bash is 3.2. On a Mac, install a newer bash with Homebrew.
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
-  printf '❌ this needs bash 4.4 or newer, not %s: on macOS, brew install bash\n' "$BASH_VERSION" >&2
+  printf '✗ this needs bash 4.4 or newer, not %s: on macOS, brew install bash\n' "$BASH_VERSION" >&2
   exit 1
 fi
 
-# A UTF-8 locale, so ${#…} counts characters, not bytes, and the box and the
-# lists measure emoji right. C.UTF-8 where the locale has none.
+# A UTF-8 locale, so ${#…} counts characters, not bytes. C.UTF-8 where the
+# locale has none.
 case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
   *UTF-8* | *utf8* | *UTF8* | *utf-8*) ;;
   *) export LC_ALL=C.UTF-8 ;;
@@ -39,156 +37,184 @@ USAGE=""                      # what --help prints after the common flags
 ENV_FILE="/dev/null"              # where ask and write_env keep values
 
 # ── colours and messages ──────────────────────────────────────────────────
-# Empty when the output is not a terminal, so logs stay plain.
+# Empty when the output is not a terminal, so logs stay plain. LINKS: 1 when
+# a path may be a link to click, see links.
 if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && (( $(tput colors 2>/dev/null || echo 0) >= 8 )); then
+  LINKS=1
   BOLD=$(tput bold) DIM=$(tput dim) RESET=$(tput sgr0)
-  BLUE=$(tput setaf 4) GREEN=$(tput setaf 2)
+  GREEN=$(tput setaf 2)
   # A warning in bold amber (bold yellow without 256 colours), an error in
   # bold red.
-  if (( "$(tput colors)" >= 256 )); then AMBER="$BOLD$(tput setaf 214)"; else AMBER="$BOLD$(tput setaf 3)"; fi
+  if (( "$(tput colors)" >= 256 )); then
+    AMBER="$BOLD$(tput setaf 214)"
+  else
+    AMBER="$BOLD$(tput setaf 3)"
+  fi
   ERROR=$BOLD$(tput setaf 1)
+  # The plain colours of a diff, see diff_lines: red, amber, and a dark and
+  # a light grey (dim and plain without 256 colours).
+  RED=$(tput setaf 1)
+  if (( "$(tput colors)" >= 256 )); then
+    CHANGED=$(tput setaf 214) DARK=$(tput setaf 242) LIGHT=$(tput setaf 250)
+  else
+    CHANGED=$(tput setaf 3) DARK=$DIM LIGHT=""
+  fi
 else
-  BOLD="" DIM="" RESET="" BLUE="" GREEN="" AMBER="" ERROR=""
+  LINKS=0
+  BOLD="" DIM="" RESET="" GREEN="" AMBER="" ERROR=""
+  RED="" CHANGED="" DARK="" LIGHT=""
 fi
 
-step()  { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
-note()  { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
-done_() { printf '  %s✓ %s%s %s\n' "$GREEN" "$1" "$RESET" "${2:-}"; }
-warn()  { printf '  %s⚠️  %s%s\n' "$AMBER" "$1" "$RESET"; }
-# error goes to stderr, so it is in colour only when stderr is a terminal too.
-error() { local c=""; if [[ -t 2 ]]; then c=$ERROR; fi; printf '  %s❌ %s%s\n' "$c" "$1" "${c:+$RESET}" >&2; }
+# The messages: a path in one is a link to click, see links.
+step()  { _LIST_ENDED=0; printf '  %s•%s %s\n' "$DIM" "$RESET" "$(links "$1")"; }
+note()  { _LIST_ENDED=0; printf '  %s%s%s\n' "$DIM" "$(links "$1")" "$RESET"; }
+# notice: something to know that needs nothing now, in plain text.
+notice() { _LIST_ENDED=0; printf '  %sℹ%s %s\n' "$BOLD" "$RESET" "$(links "$1")"; }
+done_() { _LIST_ENDED=0; printf '  %s✓%s %s%s%s %s\n' "$BOLD$GREEN" "$RESET" "$GREEN" "$1" "$RESET" "$(links "${2:-}")"; }
+warn()  { _LIST_ENDED=0; printf '  %s! %s%s\n' "$AMBER" "$(links "$1")" "$RESET"; }
+# refused: a change the script won't make, such as a billed row it keeps;
+# looks like warn, and like a ! line of diff_lines.
+refused() { warn "$1"; }
+# error goes to stderr, so it is in colour, and its paths links, only when
+# stderr is a terminal too.
+error() {
+  local c="" text LINKS=0
+  _LIST_ENDED=0
+  if [[ -t 2 && -n $ERROR ]]; then c=$ERROR LINKS=1; fi
+  text=$(links "$1")
+  printf '  %s✗ %s%s\n' "$c" "$text" "${c:+$RESET}" >&2
+}
 tilde() { printf '%s' "${1/#$HOME/\~}"; }
 
-# heading TEXT: a section of a screen, such as 🧭 Contents, in bold.
-heading() { printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"; }
-
-# ── the 8bit box ──────────────────────────────────────────────────────────
-# box, width_of, tool_start and tool_end were copied from the box the 8bit
-# actions once drew in every log. The actions draw it no more, so they are
-# this script's own now.
-
-# box <line> <line> <line> [<line> ...]: the box, sized to its longest line,
-# the logo on the left and vertically centred beside the lines, after a
-# blank line that sets it apart from what came before.
-#
-# The logo is five pixel rows of five, drawn two pixel rows to a line of
-# text with half blocks (▀ ▄ █), so it can sit half a line lower: centred
-# to within half a pixel whatever the number of lines. Three lines draw it
-# at the top, as  █▀█ / ██▀██ / ▀▀▀▀▀.
-box() {
-  local pixels=(01110 01010 11111 11011 11111)
-  local rows=$(($# > 3 ? $# : 3)) width=0 line rule i pad len mark
-  local offset top bottom x t b
-  for line in "$@"; do
-    len=$(width_of "$line")
-    if [ "$len" -gt "$width" ]; then width=$len; fi
-  done
-  # Blank pixel rows above the logo: half of what the lines leave over.
-  offset=$(((rows * 2 - ${#pixels[@]}) / 2))
-  printf -v rule '%*s' $((width + 11)) ''
-  printf '\n╭%s╮\n' "${rule// /─}"
-  for ((i = 0; i < rows; i++)); do
-    top=$((i * 2 - offset)) bottom=$((i * 2 + 1 - offset)) mark=""
-    for ((x = 0; x < 5; x++)); do
-      t=0 b=0
-      if [ "$top" -ge 0 ] && [ "$top" -lt "${#pixels[@]}" ]; then t=${pixels[top]:x:1}; fi
-      if [ "$bottom" -ge 0 ] && [ "$bottom" -lt "${#pixels[@]}" ]; then b=${pixels[bottom]:x:1}; fi
-      case "$t$b" in
-        11) mark+="█" ;;
-        10) mark+="▀" ;;
-        01) mark+="▄" ;;
-        *) mark+=" " ;;
-      esac
-    done
-    line="${*:i+1:1}"
-    len=$(width_of "$line")
-    pad=$((width - len))
-    # The cursor move only where the terminal reads escape codes (not
-    # TERM=dumb), and the box fits it: on a narrower one its lines wrap, and
-    # a border moved to its column would land on the wrapped row.
-    if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && { [ -z "${_box_cols:-}" ] || [ "$((width + 13))" -le "$_box_cols" ]; }; then
-      # On a terminal the right border goes to its column by a cursor move
-      # (CSI G), so it stays straight where the terminal draws an emoji
-      # narrower or wider than width_of counts it. CSI K then clears the
-      # rest of the row, so nothing left on the screen shows beside it.
-      printf '│  %s  %s%*s  \e[%dG│\e[K\n' "$mark" "$line" "$pad" '' $((width + 13))
-    else
-      printf '│  %s  %s%*s  │\n' "$mark" "$line" "$pad" ''
+# links TEXT: the text, each word with a / that names a file or folder that
+# exists a link a terminal opens with a click: ~ is the home folder, and a
+# relative path is looked up in the current folder, then in LINK_ROOT, which
+# a script may set to its repository. It shows as it is, its spaces and a
+# closing : , . ; or ) kept: the link is a file:// URL behind it (OSC 8).
+# Plain when the output is not a terminal (LINKS=0).
+LINK_ROOT=""
+links() {
+  local rest=$1 out="" word tail path root url c i LC_ALL=C
+  if (( ! LINKS )) || [[ $rest != */* ]]; then printf '%s' "$rest"; return; fi
+  while [[ -n $rest ]]; do
+    if [[ $rest == " "* ]]; then out+=" " rest=${rest:1}; continue; fi
+    word=${rest%% *} rest=${rest:${#word}}
+    tail=""
+    while [[ $word == *[:,.\;\)] ]]; do tail=${word: -1}$tail word=${word%?}; done
+    path=""
+    if [[ $word == */* ]]; then
+      for root in "" "$PWD" "$LINK_ROOT"; do
+        case $word in
+          \~/*) [[ -z $root ]] && path=$HOME/${word:2} ;;
+          /*) [[ -z $root ]] && path=$word ;;
+          *) [[ -n $root ]] && path=$root/$word ;;
+        esac
+        if [[ -n $path && -e $path ]]; then break; fi
+        path=""
+      done
     fi
+    if [[ -n $path ]]; then
+      # The path, every byte but a safe one as %XX.
+      url=""
+      for (( i = 0; i < ${#path}; i++ )); do
+        c=${path:i:1}
+        case $c in
+          [A-Za-z0-9/._~-]) url+=$c ;;
+          *) printf -v c '%%%02X' "'$c"; url+=$c ;;
+        esac
+      done
+      word=$'\e]8;;file://'"${HOSTNAME:-}$url"$'\e\\'"$word"$'\e]8;;\e\\'
+    fi
+    out+=$word$tail
   done
-  printf '╰%s╯\n' "${rule// /─}"
+  printf '%s' "$out"
 }
 
-# width_of <text>: how many columns the text takes in a terminal. An emoji
-# (U+1F000 and up, such as the one before each title) takes two, as does a
-# character a variation selector turns into one (⚙️); a zero-width joiner
-# takes none, anything else one. An emoji drawn with a variation selector
-# (🕵️ 🕸️ 🕹️ ⚙️) is two columns in most terminals but one in some: on a
-# terminal box places its right border by column, so that one stays
-# straight; in a log the line is a column short there.
-width_of() {
-  local text=$1 i code n=0 last=0
-  for ((i = 0; i < ${#text}; i++)); do
-    printf -v code '%d' "'${text:i:1}"
-    if [ "$code" -ge 126976 ]; then
-      n=$((n + 2)) last=2
-    elif [ "$code" -eq 65039 ]; then
-      # A variation selector draws the character before it as an emoji, two
-      # columns wide (⚙️ is ⚙ with one).
-      if [ "$last" -eq 1 ]; then n=$((n + 1)); fi
-      last=0
-    elif [ "$code" -eq 8205 ]; then
-      last=0
-    else
-      n=$((n + 1)) last=1
-    fi
+# heading TEXT: a section of a screen, such as 🧭 Contents, in bold.
+heading() { _LIST_ENDED=0; printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"; }
+
+# diff_lines: lines from stdin, indented and coloured like a git diff by
+# their first character after any spaces: + added in green, - removed in
+# red, ~ changed in amber, = unchanged in dark grey, > skipped in light grey,
+# ! refused in bold amber, as refused. Any other line is plain. The - and +
+# of a change come under its ~ line, indented by two spaces.
+diff_lines() {
+  local line colour
+  while IFS= read -r line; do
+    case ${line#"${line%%[! ]*}"} in
+      "+ "*) colour=$GREEN ;;
+      "- "*) colour=$RED ;;
+      "~ "*) colour=$CHANGED ;;
+      "= "*) colour=$DARK ;;
+      "> "*) colour=$LIGHT ;;
+      "! "*) colour=$AMBER ;;
+      *) colour="" ;;
+    esac
+    printf '  %s%s%s\n' "$colour" "$line" "${colour:+$RESET}"
   done
-  printf '%s' "$n"
+}
+
+# ── the 8bit box ──────────────────────────────────────────────────────────
+# box <line> <line> <line> [<line>]: three or four lines in a box, with the
+# logo on the left, after a blank line that sets it apart from what came
+# before. On a terminal the right border is moved to its column, so it stays
+# straight beside an emoji; in a log it may be a column off.
+box() {
+  local logo=(" █▀█ " "██▀██" "▀▀▀▀▀") width=0 line rule i
+  if (( $# > 3 )); then logo=(" ▄▄▄ " "▄█▄█▄" "██▄██" "     "); fi
+  for line in "$@"; do
+    if (( ${#line} > width )); then width=${#line}; fi
+  done
+  printf -v rule '%*s' $((width + 11)) ''
+  rule=${rule// /─}
+  printf '\n╭%s╮\n' "$rule"
+  for ((i = 0; i < ${#logo[@]}; i++)); do
+    line=${*:i+1:1}
+    printf '│  %s  %s%*s  ' "${logo[i]}" "$line" $((width - ${#line})) ''
+    if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then printf '\e[%dG│\e[K\n' $((width + 13)); else printf '│\n'; fi
+  done
+  printf '╰%s╯\n' "$rule"
 }
 
 # tool_start <tool>: a line opening the tool's own output, after a blank
-# line, as `── <tool> ───…`; tool_end: the line closing it. Both are as wide
-# as rule_width, so the two frame what the tool printed. They fit a narrower
-# terminal, so they don't wrap: its width from BOX_COLS when set, else from
-# tput when the output is the terminal. Never from /dev/tty: a background
-# process that touches the terminal is stopped. In CI they stay 72.
-rule_width=72
-_box_cols=${BOX_COLS:-}
-if [ -z "$_box_cols" ] && [ -t 1 ]; then _box_cols=$(tput cols 2>/dev/null || true); fi
-# A whole number of up to four digits, read in base 10 (08 is no octal).
-case "$_box_cols" in
-  '' | *[!0-9]* | ?????*) _box_cols="" ;;
-  *)
-    _box_cols=$((10#$_box_cols))
-    if [ "$((_box_cols - 2))" -lt "$rule_width" ]; then rule_width=$((_box_cols - 2)); fi
-    if [ "$rule_width" -lt 20 ]; then rule_width=20; fi
-    ;;
-esac
+# line, as `── <tool> ───…`; tool_end: the line closing it. Both are 40
+# columns: a line already printed can't follow a terminal made narrower.
+rule_width=40
 tool_start() {
-  local text="── $1 " rule width pad
-  width=$(width_of "$text")
+  local text="── $1 " rule pad
+  _LIST_ENDED=0
   # A title wider than the line gets no rule after it, rather than a wider one.
-  pad=$((rule_width - width))
-  if [ "$pad" -lt 0 ]; then pad=0; fi
+  pad=$((rule_width - ${#text}))
+  if (( pad < 0 )); then pad=0; fi
   printf -v rule '%*s' "$pad" ''
   printf '\n%s%s\n' "$text" "${rule// /─}"
 }
 tool_end() {
   local rule
+  _LIST_ENDED=0
   printf -v rule '%*s' "$rule_width" ''
   printf '%s\n' "${rule// /─}"
 }
 
 # ── questions ─────────────────────────────────────────────────────────────
-# Every question a walkthrough asks, in one look: a blue ❔. A script that is
-# not a walkthrough may copy this section alone, from here to the end
-# marker; it needs DIM, RESET, BLUE, GREEN, note, error and width_of.
+# Every question a walkthrough asks, in one look: a ? in bold 8bit purple. A
+# script that is not a walkthrough may copy this section alone, from here to
+# the end marker; it needs BOLD, DIM, RESET, GREEN, note and error.
 #
 # With --yes (YES=1) nothing waits: each question shows what it took.
 #   confirm  no          want         yes
 #   ask      the current value, or fails without one
 #   choose_one  the first item       choose_many  the items ticked at start
 YES=0 # set by --yes only, never from the environment
+# A question in bold 8bit purple: the brand's Primary #AE97F7 where the
+# terminal shows true colour, else the nearest of 256 (141), else magenta.
+QUESTION=""
+if [[ -n $RESET ]]; then
+  case "${COLORTERM:-}" in
+    truecolor | 24bit) QUESTION=$BOLD$'\e[38;2;174;151;247m' ;;
+    *) if (( $(tput colors 2>/dev/null || echo 0) >= 256 )); then QUESTION=$BOLD$(tput setaf 141); else QUESTION=$BOLD$(tput setaf 5); fi ;;
+  esac
+fi
 
 # _existing KEY: KEY's value in ENV_FILE, if any, with write_env's single
 # quotes or a plain dotenv double-quoted value undone.
@@ -205,13 +231,14 @@ _existing() {
 }
 
 # _took "question" "answer": a question --yes answered, and how.
-_took() { printf '  %s❔ %s%s %s%s (--yes)%s\n' "$BLUE" "$1" "$RESET" "$DIM" "$2" "$RESET"; }
+_took() { _LIST_ENDED=0; printf '  %s? %s%s %s%s (--yes)%s\n' "$QUESTION" "$1" "$RESET" "$DIM" "$2" "$RESET"; }
 
 # confirm "question": yes or no, Enter means no. Succeeds on yes.
 confirm() {
   local reply=""
+  _LIST_ENDED=0
   if (( YES )); then _took "$1 [y/N]" no; return 1; fi
-  printf '  %s❔ %s [y/N]%s ' "$BLUE" "$1" "$RESET"
+  printf '  %s? %s [y/N]%s ' "$QUESTION" "$1" "$RESET"
   read -r reply || true
   [[ "$reply" =~ ^[Yy] ]]
 }
@@ -219,8 +246,9 @@ confirm() {
 # want "question": yes or no, Enter means yes. Succeeds on yes.
 want() {
   local reply=""
+  _LIST_ENDED=0
   if (( YES )); then _took "$1 [Y/n]" yes; return 0; fi
-  printf '  %s❔ %s [Y/n]%s ' "$BLUE" "$1" "$RESET"
+  printf '  %s? %s [Y/n]%s ' "$QUESTION" "$1" "$RESET"
   read -r reply || true
   [[ ! "$reply" =~ ^[Nn] ]]
 }
@@ -229,13 +257,14 @@ want() {
 # value already in ENV_FILE is the default: Enter keeps it.
 ask() {
   local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
+  _LIST_ENDED=0
   current=$(_existing "$key" || true)
   if (( YES )); then
     if [[ -z "$current" ]]; then error "${prompt%:}: none saved yet; run it without --yes"; return 1; fi
     _took "$prompt" "$current"; printf -v "$key" '%s' "$current"; return 0
   fi
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
-  p="  $s$BLUE$e❔ $prompt$s$RESET$e "
+  p="  $s$QUESTION$e? $prompt$s$RESET$e "
   [[ -n "$current" ]] && p+="$s$DIM${e}[Enter keeps current]$s$RESET$e "
   read -e -r -p "$p" input || rc=1
   if (( rc )) && [[ -z "$input" ]]; then return 1; fi
@@ -246,12 +275,13 @@ ask() {
 # ask_secret KEY "question": as ask, but nothing shows as it is typed.
 ask_secret() {
   local key="$1" prompt="$2" current input rc=0
+  _LIST_ENDED=0
   current=$(_existing "$key" || true)
   if (( YES )); then
     if [[ -z "$current" ]]; then error "${prompt%:}: none saved yet; run it without --yes"; return 1; fi
     _took "$prompt" "kept"; printf -v "$key" '%s' "$current"; return 0
   fi
-  printf '  %s❔ %s%s ' "$BLUE" "$prompt" "$RESET"
+  printf '  %s? %s%s ' "$QUESTION" "$prompt" "$RESET"
   [[ -n "$current" ]] && printf '%s[Enter keeps current]%s ' "$DIM" "$RESET"
   read -rs input || rc=1
   printf '\n'
@@ -265,11 +295,19 @@ ask_secret() {
 PICKED=()     # choose_many: the ticked labels, in list order
 LEFT_OUT=()   # choose_many: the others
 PICKED_ONE="" # choose_one: the label picked
+_LIST_ENDED=0 # a list just ended, with its blank line, and nothing printed
+              # since: done_stage adds none. Every message and question sets
+              # it back to 0; output from a pipe, such as diff_lines, can't,
+              # so end it with tool_end or a message.
 
-# A list hides the cursor and turns off line wrap: both come back however
-# the script ends.
+# A list hides the cursor, turns off line wrap and turns off the terminal's
+# echo: all come back however the script ends.
 # A script that sets an EXIT trap of its own calls _restore from it.
-_restore() { if [[ -t 1 ]]; then printf '\e[?25h\e[?7h'; fi; }
+_STTY="" # the terminal's settings while a list is up, to put back
+_restore() {
+  if [[ -t 1 ]]; then printf '\e[?25h\e[?7h'; fi
+  if [[ -n "$_STTY" ]]; then stty "$_STTY" 2>/dev/null || true; _STTY=""; fi
+}
 trap _restore EXIT
 trap 'exit 130' INT
 
@@ -290,13 +328,17 @@ _list() {
   if (( n == 0 )); then note "nothing to pick from"; return 1; fi
   hint="↑↓ move · enter pick · q cancel"
   [[ $mode == many ]] && hint="↑↓ move · space tick · a all · enter ok · q cancel"
-  printf '  %s❔ %s%s   %s%s%s\n\n' "$BLUE" "$question" "$RESET" "$DIM" "$hint" "$RESET"
+  # The keys on the line below the question, under its first letter.
+  printf '  %s? %s%s\n    %s%s%s\n\n' "$QUESTION" "$question" "$RESET" "$DIM" "$hint" "$RESET"
   # A line wider than the terminal would wrap and take two rows, and the
   # redraw, n rows up, would then start too low: cut each description to
   # fit, and turn off wrapping while the list is up.
   cols=$(tput cols 2>/dev/null || echo 80)
   room=$(( cols - width - 11 ))
   [[ -t 1 ]] && printf '\e[?25l\e[?7l'
+  # read -s turns echo off only while it waits: a key pressed during a
+  # redraw would show as ^[[A. Off for as long as the list is up.
+  if [[ -t 0 ]] && (( ! YES )); then _STTY=$(stty -g) && stty -echo -icanon; fi
   # --yes draws the list once, as it starts, and takes it: Enter.
   if (( YES )); then key=""; else key=x; fi
   local drawn=0
@@ -306,13 +348,11 @@ _list() {
     if (( drawn )) && [[ ! -t 1 ]]; then :; else
     for ((i = 0; i < n; i++)); do
       desc=${descs[i]}
-      # Cut by the columns it takes, not its characters: an emoji is two.
-      if (( $(width_of "$desc") > room )); then
-        while [[ -n "$desc" ]] && (( $(width_of "$desc") > room - 1 )); do desc=${desc%?}; done
-        if (( room > 1 )); then desc="$desc…"; else desc=""; fi
+      if (( ${#desc} > room )); then
+        if (( room > 1 )); then desc="${desc:0:room-1}…"; else desc=""; fi
       fi
       mark="  " tick=""
-      if (( i == cur )); then mark="$BLUE❯$RESET "; fi
+      if (( i == cur )); then mark="$QUESTION❯$RESET "; fi
       if [[ $mode == many ]]; then
         if (( ticks[i] )); then tick="${GREEN}[x]${RESET} "; else tick="[ ] "; fi
       fi
@@ -324,7 +364,7 @@ _list() {
     if [[ -z "$key" ]]; then break; fi
     IFS= read -rsn1 key || key=""
     if [[ $key == $'\e' ]]; then
-      IFS= read -rsn2 -t 0.05 rest || rest=""
+      IFS= read -rsn2 -t 0.1 rest || rest=""
       key+=$rest
     fi
     case "$key" in
@@ -339,7 +379,8 @@ _list() {
         fi
         ;;
       q | Q)
-        [[ -t 1 ]] && printf '\e[?25h\e[?7h'
+        _restore
+        printf '\n'
         note "cancelled"
         return 1
         ;;
@@ -347,8 +388,12 @@ _list() {
     esac
     if [[ -t 1 ]]; then printf '\e[%dA' "$n"; fi
   done
-  if [[ -t 1 ]]; then printf '\e[?25h\e[?7h'
-  elif (( ! YES )); then printf '  %s❯%s %s\n' "$BLUE" "$RESET" "${labels[cur]}"; fi
+  _restore
+  if [[ ! -t 1 ]] && (( ! YES )); then printf '  %s❯%s %s\n' "$QUESTION" "$RESET" "${labels[cur]}"; fi
+  # A blank line ends the list, as one follows its question.
+  printf '\n'
+  # shellcheck disable=SC2034  # read by done_stage, in the flow section
+  _LIST_ENDED=1
   # shellcheck disable=SC2034  # read by the script, below the marker
   PICKED=() LEFT_OUT=() PICKED_ONE="${labels[cur]}"
   for ((i = 0; i < n; i++)); do
@@ -377,7 +422,7 @@ picked() {
 # ── values ────────────────────────────────────────────────────────────────
 WRITTEN_ENV=()    # keys write_env wrote this run
 WRITTEN_SECRET=() # secrets set_secret set this run
-SKIPPED=()        # what is left to do by hand: finish lists it
+SKIPPED=()        # what is left to do by hand: finish lists it under 👉 Next
 
 # write_env KEY VALUE: sets KEY='VALUE' in ENV_FILE, replacing any line of
 # KEY, and sets $KEY. Creates ENV_FILE at mode 0600.
@@ -515,7 +560,7 @@ plan() {
 intro() {
   local i s
   _clear
-  box "8bit industries" "$EMOJI  $NAME" "${#STAGES[@]} stages · one screen each" "Ctrl-C stops it; safe to run again"
+  box "👾 8bit industries" "$EMOJI $NAME" "${#STAGES[@]} stages · one screen each" "Ctrl-C stops it; safe to run again"
   heading "🧭 Contents"
   printf '\n'
   for ((i = 0; i < ${#STAGES[@]}; i++)); do
@@ -531,15 +576,19 @@ intro() {
 SECTION=""       # the stage now running: record files under it
 stage() {
   _clear
+  _LIST_ENDED=0
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
   SECTION="$1"
-  box "8bit industries" "$EMOJI  $NAME · stage $_STAGE_INDEX/${#STAGES[@]}" "$(emoji_of "$1") $1"
+  # The count beside the stage's title, where the screen is.
+  box "👾 8bit industries" "$EMOJI $NAME" "$(emoji_of "$1") $1 · stage $_STAGE_INDEX/${#STAGES[@]}"
   printf '\n'
 }
 
-# done_stage: the end of a screen; waits for Enter.
+# done_stage: the end of a screen; waits for Enter. A blank line before the
+# prompt, unless the screen ended with a list, which printed one.
 done_stage() {
-  printf '\n'
+  if (( ! _LIST_ENDED )); then printf '\n'; fi
+  _LIST_ENDED=0
   pause "Press Enter for the next stage"
 }
 
@@ -558,20 +607,33 @@ record() {
   SUMMARY_ITEMS+=("$key"$'\t'"$1"$'\t'"${2/#$HOME/\~}")
 }
 
-# summary: what each stage recorded, grouped per stage in the order they ran.
+# summary: what each stage recorded, grouped per stage in the order they ran,
+# each path a link to click. A WHAT that starts with a mark is coloured as
+# diff_lines colours it: + made in green, ~ changed in amber, - removed in
+# red, = unchanged in dark grey.
 summary() {
-  local sec item s what where width
+  local sec item s what where width colour
   for sec in "${SUMMARY_SECTIONS[@]}"; do
+    # The longest WHAT. Padded by hand, here and below: printf's width
+    # counts bytes, so an é would push its arrow out of line.
     width=0
     for item in "${SUMMARY_ITEMS[@]}"; do
       IFS=$'\t' read -r s what where <<<"$item"
-      if [[ "$s" == "$sec" && ${#what} -gt $width ]]; then width=${#what}; fi
+      [[ "$s" == "$sec" ]] || continue
+      if (( ${#what} > width )); then width=${#what}; fi
     done
     tool_start "$sec"
     for item in "${SUMMARY_ITEMS[@]}"; do
       IFS=$'\t' read -r s what where <<<"$item"
       [[ "$s" == "$sec" ]] || continue
-      printf '  %-*s  %s→%s %s\n' "$width" "$what" "$DIM" "$RESET" "$where"
+      case $what in
+        "+ "*) colour=$GREEN ;;
+        "~ "*) colour=$CHANGED ;;
+        "- "*) colour=$RED ;;
+        "= "*) colour=$DARK ;;
+        *) colour="" ;;
+      esac
+      printf '  %s%s%s%*s  %s→%s %s\n' "$colour" "$what" "${colour:+$RESET}" "$((width - ${#what}))" "" "$DIM" "$RESET" "$(links "$where")"
     done
     tool_end
   done
@@ -580,22 +642,20 @@ summary() {
 # finish "next step" ...: the closing screen. The result box, 📋 Summary,
 # what is left to do by hand, then what to do next.
 finish() {
-  local result="✔ done · ${#STAGES[@]} stages" s
+  local result s
+  # The screen's name, as a stage box names its stage, and the counts beside it.
+  result="📋 Summary · ${#STAGES[@]} stages"
   _clear
   if (( ${#SKIPPED[@]} )); then result="$result · ${#SKIPPED[@]} left to do"; fi
-  box "8bit industries" "$EMOJI  $NAME" "$result"
-  heading "📋 Summary"
+  box "👾 8bit industries" "$EMOJI $NAME" "$result"
   summary
-  if (( ${#SKIPPED[@]} )); then
-    printf '\n'; warn "Left to do:"
-    for s in "${SKIPPED[@]}"; do note "  - $s"; done
+  # 👉 Next: what is left to do by hand, as warnings, then the next steps.
+  if (( ${#SKIPPED[@]} + $# )); then
+    heading "👉 Next"
+    for s in ${SKIPPED[@]+"${SKIPPED[@]}"}; do warn "$s"; done
+    if (( $# )); then plan "$@"; else printf '\n'; fi
   fi
-  if (( $# )); then
-    heading "➡️  Next"
-    printf '\n'
-    plan "$@"
-  fi
-  printf '  %s%s✔ Done%s\n\n' "$BOLD" "$GREEN" "$RESET"
+  printf '  %s%s✓ Done%s\n\n' "$BOLD" "$GREEN" "$RESET"
 }
 
 # ──────────────────────────────────────────────────────────────────────────
